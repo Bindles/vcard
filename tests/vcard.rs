@@ -442,6 +442,63 @@ fn custom_properties_and_first_value_wins() {
 }
 
 #[test]
+fn repeated_type_parameters_merge_and_other_params_are_ignored_for_known_fields() {
+    let text = concat!(
+        "BEGIN:VCARD\n",
+        "VERSION:4.0\n",
+        "FN:Types\n",
+        "EMAIL;TYPE=WORK;TYPE=\"HOME,INTERNET\";X-OTHER=ignored:a@example.com\n",
+        "TEL;VOICE;CELL:+1-555-0100\n",
+        "END:VCARD\n"
+    );
+    let card = VCard::parse(text).expect("vcard parses");
+    assert_eq!(
+        card.emails[0],
+        TypedValue {
+            value: "a@example.com".to_string(),
+            types: vec![
+                "WORK".to_string(),
+                "HOME".to_string(),
+                "INTERNET".to_string()
+            ],
+        }
+    );
+    assert_eq!(
+        card.phones[0],
+        TypedValue {
+            value: "+1-555-0100".to_string(),
+            types: vec!["VOICE".to_string(), "CELL".to_string()],
+        }
+    );
+    let out = card.to_vcard();
+    assert!(out.contains("EMAIL;TYPE=WORK,HOME,INTERNET:a@example.com\r\n"));
+    assert!(out.contains("TEL;TYPE=VOICE,CELL:+1-555-0100\r\n"));
+    assert!(!out.contains("X-OTHER"));
+    assert_eq!(VCard::parse(&out).expect("round trip parses"), card);
+}
+
+#[test]
+fn control_characters_in_custom_properties_are_replaced_with_spaces() {
+    let mut card = VCard::new("Control Test");
+    card.custom.push(Property {
+        name: "X-PROP\r\n".to_string(),
+        params: vec![("X-NOTE".to_string(), "a\r\nb\tc\0".to_string())],
+        value: "line1\r\nline2\tvalue\u{000b}".to_string(),
+    });
+    let text = card.to_vcard();
+    assert_crlf_only(&text);
+    assert!(!text.contains('\0'));
+    assert!(!text.contains('\t'));
+    assert!(!text.contains('\u{000b}'));
+    let unfolded = text.replace("\r\n ", "");
+    assert!(unfolded.contains("X-PROP ;X-NOTE=\"a b c \":line1 line2 value \r\n"));
+    let parsed = VCard::parse(&text).expect("sanitized output parses");
+    assert_eq!(parsed.custom.len(), 1);
+    assert_eq!(parsed.custom[0].params[0].1, "a b c ");
+    assert_eq!(parsed.custom[0].value, "line1 line2 value ");
+}
+
+#[test]
 fn error_missing_begin_end_and_empty() {
     assert_eq!(VCard::parse(""), Err(VCardError::MissingBegin));
     assert_eq!(

@@ -93,10 +93,13 @@ assert_eq!(parsed.emails[0].value, "ada@example.com");
 - Quoted-printable (`ENCODING=QUOTED-PRINTABLE`) values are not decoded.
 - Single-valued properties keep the first occurrence; extra `FN`/`N`/`ORG`/
   `TITLE`/`BDAY`/`NOTE`/`UID`/`REV` lines are ignored.
-- Control characters in user-supplied raw custom property values/names/params
-  are replaced with spaces on output to prevent line injection.
-- Only the first `TYPE` list is used for known properties; other parameters on
-  known properties are ignored (custom properties keep all parameters).
+- Line breaks and other control characters in user-supplied raw custom property
+  values, names and parameter values are replaced with spaces on output to
+  prevent line injection; CRLF counts as one space.
+- All `TYPE` parameters on a known property are merged in encounter order
+  (repeated `TYPE=...`, bare vCard 3.0 types and comma-separated lists all add
+  entries). Other parameters on known properties are ignored; custom properties
+  keep every parameter.
 
 ## Tests
 
@@ -105,6 +108,10 @@ cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 ```
+
+The suite covers vCard 3.0 and 4.0 parsing, folded lines and 75-octet folding,
+structured names and addresses, escaping, repeated parameters, control-character
+sanitization, round trips, malformed input and every error variant.
 
 ## License
 

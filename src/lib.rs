@@ -733,7 +733,22 @@ fn join_escaped(items: &[String]) -> String {
 }
 
 fn sanitize_single_line(input: &str) -> String {
-    input.replace(['\r', '\n'], " ")
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\r' => {
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                out.push(' ');
+            }
+            '\n' => out.push(' '),
+            control if control.is_control() => out.push(' '),
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 fn quote_param(value: &str) -> String {
