@@ -672,7 +672,12 @@ fn split_unescaped(input: &str, sep: char) -> Vec<String> {
 
 fn parse_name(raw: &str) -> Name {
     let pieces = split_unescaped(raw, ';');
-    let component = |index: usize| -> &str { pieces.get(index).map(|s| s.as_str()).unwrap_or("") };
+    let component = |index: usize| -> &str {
+        pieces
+            .get(index)
+            .map(std::string::String::as_str)
+            .unwrap_or("")
+    };
     Name {
         family: unescape_text(component(0)),
         given: unescape_text(component(1)),
