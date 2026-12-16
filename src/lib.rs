@@ -39,6 +39,7 @@
 //!   lines are ignored.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::fmt;
 use std::str::FromStr;
